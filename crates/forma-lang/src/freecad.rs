@@ -160,6 +160,12 @@ mod tests {
         assert!((a.volume - b.volume).abs() < 1e-12);
     }
 
+    #[test]
+    fn seam_fillets_are_passed_through_to_freecad() {
+        let script = pipe_to_freecad(&mut Scene::new(), "p = box(3, 2, 0.4) | add(cyl(0.6, 1.0), fillet=0.15, segs=4)\n").unwrap();
+        assert!(model(&script).contains("_3 = add(_1, _2, fillet=0.15, segs=4)"), "{}", model(&script));
+    }
+
     /// End-to-end: run generated macros in headless FreeCAD. Skipped when FreeCAD is not installed.
     #[test]
     fn freecad_rebuilds_valid_exact_solids() {
@@ -172,7 +178,7 @@ mod tests {
         let src = "base = box(3, 2, 1, z0=0) | bevel(vertical, 0.2, segs=3) | shell(0.15)\n\
                    lid = box(3, 2, 0.2) | bevel(top_rim, 0.05) | on(base)\n\
                    knob = revolve([(0.2, 0), (0.3, 0.2), (0.1, 0.4)]) | on(lid)\n\
-                   p = base | add(lid) | add(knob) | cut(cyl(0.1, 5), at=[(-1, 0, 0), (1, 0, 0)])\n";
+                   p = base | add(lid) | add(knob, fillet=0.05) | cut(cyl(0.1, 5), at=[(-1, 0, 0), (1, 0, 0)])\n";
         let script = pipe_to_freecad(&mut Scene::new(), src).unwrap();
         let path = std::env::temp_dir().join(format!("forma_fc_test_{}.py", std::process::id()));
         std::fs::write(&path, script).unwrap();
@@ -182,6 +188,6 @@ mod tests {
         assert!(stdout.contains("FORMA done"), "{stdout}\n{}", String::from_utf8_lossy(&out.stderr));
         let p = stdout.lines().find(|l| l.starts_with("FORMA part=p ")).expect("part p reported");
         assert!(p.contains("type=Solid valid=True"), "{p}");
-        assert!(p.contains("Cylinder:") && p.contains("Cone:"), "{p}");
+        assert!(p.contains("Cylinder:") && p.contains("Cone:") && p.contains("Toroid:"), "{p}");
     }
 }

@@ -196,9 +196,14 @@ impl Studio {
 
     fn export(&mut self, ext: &str) {
         let out = self.path.with_extension(ext);
-        let mut scene = Scene::new();
-        let result = eval_script(&mut scene, Dialect::Pipe, &self.text)
-            .and_then(|_| scene.export(&out, None).map(|_| ()).map_err(|e| e.to_string()));
+        let result = if ext == "FCMacro" {
+            sculta_lang::freecad::pipe_to_freecad(&mut Scene::new(), &self.text)
+                .and_then(|script| std::fs::write(&out, script).map_err(|e| e.to_string()))
+        } else {
+            let mut scene = Scene::new();
+            eval_script(&mut scene, Dialect::Pipe, &self.text)
+                .and_then(|_| scene.export(&out, None).map(|_| ()).map_err(|e| e.to_string()))
+        };
         self.status = match result {
             Ok(()) => format!("exported {}", out.display()),
             Err(e) => format!("export failed: {e}"),
@@ -270,7 +275,7 @@ impl Studio {
                 self.save();
             }
             ui.menu_button("Export", |ui| {
-                for (label, ext) in [("GLB mesh", "glb"), ("STL mesh", "stl"), ("3MF mesh", "3mf"), ("STEP (analytic B-Rep)", "step")] {
+                for (label, ext) in [("GLB mesh", "glb"), ("STL mesh", "stl"), ("3MF mesh", "3mf"), ("STEP (analytic B-Rep)", "step"), ("FreeCAD macro (CAD kernel)", "FCMacro")] {
                     if ui.button(label).clicked() {
                         self.export(ext);
                         ui.close();

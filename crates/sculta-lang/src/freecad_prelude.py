@@ -395,7 +395,43 @@ def _bool(kind, a, k):
     sh = getattr(base.s, kind)(tools[0] if len(tools) == 1 else tools)
     if sh.isNull() or not sh.isValid():
         raise RuntimeError("sculta: FreeCAD boolean '%s' failed" % kind)
-    return _P(_clean(sh), base.mat)
+    sh = _clean(sh)
+    r = k.get("fillet", k.get("blend"))
+    if r is not None and r > 0:
+        sh = _fillet_seam(sh, base.s, tools, r, int(k.get("segs", k.get("segments", 6))))
+    return _P(sh, base.mat)
+
+
+def _fillet_seam(sh, a, tools, r, segs):
+    """Round the edges where the two operands meet (segs=1 chamfers them)."""
+    skin_a = Part.makeCompound(a.Faces)
+    skin_b = Part.makeCompound([f for t in tools for f in t.Faces])
+    tol = 1e-5 * S
+
+    def on_both(p):
+        v = Part.Vertex(p)
+        return skin_a.distToShape(v)[0] < tol and skin_b.distToShape(v)[0] < tol
+
+    edges = []
+    for e in sh.Edges:
+        faces = _edge_faces(sh, e)
+        if len(faces) != 2:
+            continue
+        try:
+            if _dihedral(e, faces) < 8.0:
+                continue
+        except Exception:
+            continue
+        span = e.LastParameter - e.FirstParameter
+        if all(on_both(e.valueAt(e.FirstParameter + span * t)) for t in (0.3, 0.6)):
+            edges.append(e)
+    if not edges:
+        raise ValueError("sculta: fillet: the two solids share no sharp seam to round")
+    try:
+        out = sh.makeFillet(r * S, edges) if segs >= 2 else sh.makeChamfer(r * S, edges)
+    except Exception as err:
+        raise RuntimeError("sculta: fillet=%g failed on %d seam edges, try a smaller radius (%s)" % (r, len(edges), err))
+    return _fix(out, "a seam fillet")
 
 
 def add(*a, **k):

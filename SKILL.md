@@ -197,6 +197,7 @@ The bridge prints one line per part to compare with the mesh diagnostics, e.g. `
 
 - **Units:** FreeCAD works in mm; the macro scales by the model unit (`units("mm")` or `--unit`, default metres).
 - **Round vs. polygonal:** `cyl`/`cone`/`pipe` are round unless `segs=` is given explicitly and is `<= 12` (`segs=6` stays a true hex prism).
+- **Seam fillets:** `add`/`cut`/`intersect(..., fillet=r)` become true fillets (toroidal or NURBS blends) on the same edges.
 - **Bevel:** `segs=1` is a chamfer, `segs>=2` a true fillet of radius `w`. Widths are not clamped as in the mesh kernel; an oversized bevel is an error.
 - **Shell:** a real uniform-thickness offset, so inner corners of a beveled enclosure differ slightly from the mesh preview.
 - **Thread:** a true helical sweep of the same trapezoid profile, without the mesh's end run-out.
